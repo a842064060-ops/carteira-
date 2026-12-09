@@ -73,10 +73,22 @@ object LeitorSms {
             tipo = if (entrada) "Recebido" else "Enviado",
             servico = "M-Pesa",
             valor = valor,
-            contraparte = contraparteMpesa(corpo),
+            contraparte = rotuloContraparte(c, contraparteMpesa(corpo)),
             dataHora = data,
             saldoApos = extrairSaldo(corpo)
         )
+    }
+
+    // Deixa o nome do agente com a ação: "Depositou no agente X", "Levantou no agente X"
+    private fun rotuloContraparte(c: String, base: String): String {
+        if (!base.startsWith("Agente: ")) return base
+        val nome = base.removePrefix("Agente: ")
+        return when {
+            c.contains("depositaste") -> "Depositou no agente $nome"
+            c.contains("levantaste") || c.contains("levantamento") -> "Levantou no agente $nome"
+            c.contains("recebeu") -> "Recebeu do agente $nome"
+            else -> "Agente: $nome"
+        }
     }
 
     private fun extrairSaldo(corpo: String): Double? =
