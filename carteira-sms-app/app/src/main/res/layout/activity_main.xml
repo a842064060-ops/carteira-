@@ -3,6 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:background="#0B1F3A"
     android:padding="16dp">
 
     <TextView
@@ -10,20 +11,62 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="📊 Relatório M-Pesa / E-Mola"
+        android:textColor="#FFFFFF"
         android:textSize="20sp"
         android:textStyle="bold"
         android:paddingBottom="12dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/botaoHoje"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Hoje" />
+
+        <Button
+            android:id="@+id/botaoSemana"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:text="Semana" />
+
+        <Button
+            android:id="@+id/botaoMes"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="4dp"
+            android:text="Mês" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/textoResumo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:padding="12dp"
+        android:background="#16325C"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
 
     <Button
         android:id="@+id/botaoAtualizar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:text="Ler mensagens e atualizar relatório" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/listaDias"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:layout_marginTop="12dp" />
 
 </LinearLayout>

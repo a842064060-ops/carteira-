@@ -4,13 +4,14 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="12dp"
-    android:background="#f5f5f5"
+    android:background="#16325C"
     android:layout_marginBottom="8dp">
 
     <TextView
         android:id="@+id/data"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:textColor="#FFFFFF"
         android:textStyle="bold"
         android:textSize="16sp" />
 
@@ -18,18 +19,26 @@
         android:id="@+id/entrou"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#0a7d3d" />
+        android:textColor="#2ECC71" />
 
     <TextView
         android:id="@+id/saiu"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#c0392b" />
+        android:textColor="#E74C3C" />
 
     <TextView
         android:id="@+id/liquido"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:textColor="#FFFFFF"
         android:textStyle="bold" />
+
+    <LinearLayout
+        android:id="@+id/listaTransacoes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:layout_marginTop="8dp" />
 
 </LinearLayout>
