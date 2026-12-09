@@ -2,8 +2,9 @@ package com.carteira.smsreader
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,10 +23,12 @@ class MainActivity : AppCompatActivity() {
     private enum class Periodo { HOJE, SEMANA, MES }
 
     private lateinit var listaDias: RecyclerView
-    private lateinit var textoResumo: TextView
-    private lateinit var botaoHoje: Button
-    private lateinit var botaoSemana: Button
-    private lateinit var botaoMes: Button
+    private lateinit var textoLiquido: TextView
+    private lateinit var textoEntrou: TextView
+    private lateinit var textoSaiu: TextView
+    private lateinit var botaoHoje: TextView
+    private lateinit var botaoSemana: TextView
+    private lateinit var botaoMes: TextView
 
     private var todasTransacoes: List<Transacao> = emptyList()
     private var periodoAtual = Periodo.HOJE
@@ -46,17 +49,21 @@ class MainActivity : AppCompatActivity() {
 
         listaDias = findViewById(R.id.listaDias)
         listaDias.layoutManager = LinearLayoutManager(this)
-        textoResumo = findViewById(R.id.textoResumo)
+        textoLiquido = findViewById(R.id.textoLiquido)
+        textoEntrou = findViewById(R.id.textoEntrou)
+        textoSaiu = findViewById(R.id.textoSaiu)
         botaoHoje = findViewById(R.id.botaoHoje)
         botaoSemana = findViewById(R.id.botaoSemana)
         botaoMes = findViewById(R.id.botaoMes)
 
-        findViewById<Button>(R.id.botaoAtualizar).setOnClickListener {
+        findViewById<TextView>(R.id.botaoAtualizar).setOnClickListener {
             verificarPermissaoEGerar()
         }
         botaoHoje.setOnClickListener { mudarPeriodo(Periodo.HOJE) }
         botaoSemana.setOnClickListener { mudarPeriodo(Periodo.SEMANA) }
         botaoMes.setOnClickListener { mudarPeriodo(Periodo.MES) }
+
+        destacarPeriodo()
     }
 
     private fun verificarPermissaoEGerar() {
@@ -101,13 +108,25 @@ class MainActivity : AppCompatActivity() {
         return cal.timeInMillis
     }
 
-    private fun nomeDoPeriodo(periodo: Periodo): String = when (periodo) {
-        Periodo.HOJE -> "Hoje"
-        Periodo.SEMANA -> "Últimos 7 dias"
-        Periodo.MES -> "Este mês"
+    // Destaca o botão do período escolhido e apaga o destaque dos outros
+    private fun destacarPeriodo() {
+        val botoes = listOf(
+            Periodo.HOJE to botaoHoje,
+            Periodo.SEMANA to botaoSemana,
+            Periodo.MES to botaoMes
+        )
+        for ((periodo, botao) in botoes) {
+            val ativo = periodo == periodoAtual
+            botao.setBackgroundResource(
+                if (ativo) R.drawable.fundo_pilula_ativa else R.drawable.fundo_pilula
+            )
+            botao.setTypeface(null, if (ativo) Typeface.BOLD else Typeface.NORMAL)
+            botao.setTextColor(Color.WHITE)
+        }
     }
 
     private fun atualizarTela() {
+        destacarPeriodo()
         if (todasTransacoes.isEmpty()) return
 
         val inicio = inicioDoPeriodo(periodoAtual)
@@ -133,13 +152,11 @@ class MainActivity : AppCompatActivity() {
 
         listaDias.adapter = ResumoAdapter(resumos)
 
-        // Resumo do período inteiro
+        // Totais do período inteiro
         val entrouTotal = filtradas.filter { it.tipo == "Recebido" }.sumOf { it.valor }
         val saiuTotal = filtradas.filter { it.tipo == "Enviado" }.sumOf { it.valor }
-        textoResumo.text = String.format(
-            Locale.US,
-            "%s\nEntrou: %.2f MT\nSaiu: %.2f MT\nLíquido: %.2f MT",
-            nomeDoPeriodo(periodoAtual), entrouTotal, saiuTotal, entrouTotal - saiuTotal
-        )
+        textoLiquido.text = String.format(Locale.US, "%.2f MT", entrouTotal - saiuTotal)
+        textoEntrou.text = String.format(Locale.US, "%.2f MT", entrouTotal)
+        textoSaiu.text = String.format(Locale.US, "%.2f MT", saiuTotal)
     }
 }

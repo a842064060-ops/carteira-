@@ -7,66 +7,174 @@
     android:padding="16dp">
 
     <TextView
-        android:id="@+id/titulo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="📊 Relatório M-Pesa / E-Mola"
+        android:text="Minha Carteira"
         android:textColor="#FFFFFF"
-        android:textSize="20sp"
-        android:textStyle="bold"
-        android:paddingBottom="12dp" />
+        android:textSize="24sp"
+        android:fontFamily="sans-serif-medium" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Relatório M-Pesa / E-Mola"
+        android:textColor="#B0C4DE"
+        android:textSize="13sp"
+        android:paddingBottom="16dp" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:background="@drawable/fundo_cartao"
+        android:padding="20dp">
 
-        <Button
-            android:id="@+id/botaoHoje"
-            android:layout_width="0dp"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Hoje" />
+            android:text="LÍQUIDO DO PERÍODO"
+            android:textColor="#B0C4DE"
+            android:textSize="12sp"
+            android:letterSpacing="0.08"
+            android:fontFamily="sans-serif-medium" />
 
-        <Button
-            android:id="@+id/botaoSemana"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/textoLiquido"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:text="Semana" />
+            android:layout_marginTop="4dp"
+            android:text="0.00 MT"
+            android:textColor="#FFFFFF"
+            android:textSize="32sp"
+            android:fontFamily="sans-serif-medium" />
 
-        <Button
-            android:id="@+id/botaoMes"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:text="Mês" />
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ENTROU"
+                    android:textColor="#B0C4DE"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/textoEntrou"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0.00 MT"
+                    android:textColor="#2ECC71"
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SAIU"
+                    android:textColor="#B0C4DE"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/textoSaiu"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0.00 MT"
+                    android:textColor="#E74C3C"
+                    android:textSize="16sp"
+                    android:fontFamily="sans-serif-medium" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/botaoHoje"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@drawable/fundo_pilula"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="Hoje"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/botaoSemana"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/fundo_pilula"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="Semana"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/botaoMes"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/fundo_pilula"
+                android:gravity="center"
+                android:padding="10dp"
+                android:text="Mês"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextView
-        android:id="@+id/textoResumo"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:padding="12dp"
-        android:background="#16325C"
-        android:textColor="#FFFFFF"
-        android:textSize="15sp" />
-
-    <Button
         android:id="@+id/botaoAtualizar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Ler mensagens e atualizar relatório" />
+        android:layout_marginTop="12dp"
+        android:background="@drawable/fundo_pilula_ativa"
+        android:gravity="center"
+        android:padding="14dp"
+        android:text="Ler mensagens e atualizar"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp"
+        android:fontFamily="sans-serif-medium" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:layout_marginBottom="8dp"
+        android:text="TRANSAÇÕES POR DIA"
+        android:textColor="#B0C4DE"
+        android:textSize="13sp"
+        android:letterSpacing="0.08"
+        android:fontFamily="sans-serif-medium" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/listaDias"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="12dp" />
+        android:layout_weight="1" />
 
 </LinearLayout>
