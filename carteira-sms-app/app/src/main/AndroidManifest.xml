@@ -5,7 +5,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Carteira SMS"
+        android:label="Moz Wallet"
         android:icon="@mipmap/ic_launcher"
         android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
 

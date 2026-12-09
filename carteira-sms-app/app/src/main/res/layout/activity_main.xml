@@ -17,7 +17,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Minha Carteira"
+            android:text="Moz Wallet"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:fontFamily="sans-serif-medium" />
