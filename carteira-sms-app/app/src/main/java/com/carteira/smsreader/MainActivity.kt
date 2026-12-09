@@ -109,7 +109,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
+        // Mostra logo os dados salvos; a atualização nova chega em seguida
+        todasTransacoes = Cache.carregar(this)
         destacarPeriodo()
+        atualizarTela()
     }
 
     private fun verificarPermissaoEGerar() {
@@ -138,35 +141,33 @@ class MainActivity : AppCompatActivity() {
         atualizarTela()
     }
 
-    // Lê as SMS em segundo plano para a tela não travar
-    private fun gerarRelatorio() {
-        Toast.makeText(this, "A ler mensagens...", Toast.LENGTH_SHORT).show()
-
+    // Lê as SMS em segundo plano, salva no celular e atualiza a tela
+    private fun gerarRelatorio(mostrarAviso: Boolean = true) {
         Thread {
             val lidas = LeitorSms.lerTodasTransacoes(this)
-
+            Cache.salvar(this, lidas)
             runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-
                 todasTransacoes = lidas
-
-                if (lidas.isEmpty()) {
-                    Toast.makeText(
-                        this,
-                        "Nenhuma transação do M-Pesa/E-Mola encontrada nas SMS",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return@runOnUiThread
-                }
-
                 atualizarTela()
-                Toast.makeText(
-                    this,
-                    "Relatório atualizado: ${lidas.size} transações encontradas",
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (mostrarAviso) {
+                    if (lidas.isEmpty()) {
+                        Toast.makeText(this, "Nenhuma transação do M-Pesa/E-Mola encontrada nas SMS", Toast.LENGTH_LONG).show()
+                    } else {
+                        Toast.makeText(this, "Relatório atualizado: ${lidas.size} transações", Toast.LENGTH_SHORT).show()
+                    }
+                }
             }
         }.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Ao voltar para o app, atualiza sozinho se já tiver permissão
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            gerarRelatorio(mostrarAviso = false)
+        }
     }
 
     private fun zerarHora(cal: Calendar): Calendar {
@@ -296,14 +297,13 @@ class MainActivity : AppCompatActivity() {
         textoEntrou.text = mt(entrouTotal)
         textoSaiu.text = mt(saiuTotal)
 
-        // Separa os movimentos: depósitos e levantamentos em agentes, e entre pessoas
-        val depositos = filtradas.filter { it.categoria == "Deposito" }.sumOf { it.valor }
-        val levantamentos = filtradas.filter { it.categoria == "Levantamento" }.sumOf { it.valor }
-        val taxasAgentes = filtradas.filter { it.categoria == "Deposito" || it.categoria == "Levantamento" }.sumOf { it.taxa }
-        val entrePessoas = filtradas.filter { it.categoria == "Pessoa" }.sumOf { it.valor }
-        textoTipos.text = "Depósitos em agentes: ${mt(depositos)}\n" +
-            "Levantamentos em agentes: ${mt(levantamentos)}\n" +
-            "Taxas pagas aos agentes: ${mt(taxasAgentes)}\n" +
+        // Separa os movimentos: com agentes (depósitos e levantamentos) e entre pessoas
+        fun ehAgente(t: Transacao) = t.contraparte.contains("agente", ignoreCase = true)
+        val dosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Recebido" }.sumOf { it.valor }
+        val nosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Enviado" }.sumOf { it.valor }
+        val entrePessoas = filtradas.filter { !ehAgente(it) }.sumOf { it.valor }
+        textoTipos.text = "Nos agentes entrou: ${mt(dosAgentes)}\n" +
+            "Nos agentes saiu: ${mt(nosAgentes)}\n" +
             "Entre pessoas (total movimentado): ${mt(entrePessoas)}"
 
         // Barras mostram a parte de entradas e saídas no total movimentado
