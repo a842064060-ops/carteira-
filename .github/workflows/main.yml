@@ -1,32 +1,33 @@
 name: Build APK
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: carteira-sms-app
 
     steps:
-      - name: Baixar código
+      - name: Baixar o código
         uses: actions/checkout@v4
 
-      - name: Configurar Java
-        uses: actions/setup-java@v4
+      - name: Instalar Java
+        uses: actions/setup-java@v5
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
       - name: Dar permissão ao gradlew
-        run: chmod +x ./gradlew
+        run: chmod +x gradlew
 
-      - name: Compilar APK (debug)
+      - name: Compilar o APK
         run: ./gradlew assembleDebug
 
-      - name: Guardar APK gerado
+      - name: Enviar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: carteira-sms-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: app-debug
+          path: carteira-sms-app/app/build/outputs/apk/debug/*.apk
