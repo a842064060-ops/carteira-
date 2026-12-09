@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="#f5f5f5"
+    android:layout_marginBottom="8dp">
+
+    <TextView
+        android:id="@+id/data"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textStyle="bold"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/entrou"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#0a7d3d" />
+
+    <TextView
+        android:id="@+id/saiu"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#c0392b" />
+
+    <TextView
+        android:id="@+id/liquido"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textStyle="bold" />
+
+</LinearLayout>
