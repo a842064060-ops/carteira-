@@ -1,10 +1,12 @@
 package com.carteira.smsreader
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,8 +26,12 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var listaDias: RecyclerView
     private lateinit var textoLiquido: TextView
+    private lateinit var textoMedia: TextView
+    private lateinit var textoQuantidade: TextView
     private lateinit var textoEntrou: TextView
     private lateinit var textoSaiu: TextView
+    private lateinit var progressoEntrou: ProgressBar
+    private lateinit var progressoSaiu: ProgressBar
     private lateinit var botaoHoje: TextView
     private lateinit var botaoSemana: TextView
     private lateinit var botaoMes: TextView
@@ -50,8 +56,12 @@ class MainActivity : AppCompatActivity() {
         listaDias = findViewById(R.id.listaDias)
         listaDias.layoutManager = LinearLayoutManager(this)
         textoLiquido = findViewById(R.id.textoLiquido)
+        textoMedia = findViewById(R.id.textoMedia)
+        textoQuantidade = findViewById(R.id.textoQuantidade)
         textoEntrou = findViewById(R.id.textoEntrou)
         textoSaiu = findViewById(R.id.textoSaiu)
+        progressoEntrou = findViewById(R.id.progressoEntrou)
+        progressoSaiu = findViewById(R.id.progressoSaiu)
         botaoHoje = findViewById(R.id.botaoHoje)
         botaoSemana = findViewById(R.id.botaoSemana)
         botaoMes = findViewById(R.id.botaoMes)
@@ -108,6 +118,19 @@ class MainActivity : AppCompatActivity() {
         return cal.timeInMillis
     }
 
+    // Início de um dia específico (à meia-noite)
+    private fun inicioDoDia(ms: Long): Long {
+        val cal = Calendar.getInstance()
+        cal.timeInMillis = ms
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.timeInMillis
+    }
+
+    private fun mt(valor: Double): String = String.format(Locale.US, "%.2f MT", valor)
+
     // Destaca o botão do período escolhido e apaga o destaque dos outros
     private fun destacarPeriodo() {
         val botoes = listOf(
@@ -150,13 +173,38 @@ class MainActivity : AppCompatActivity() {
             ResumoDia(dataTexto, entrou, saiu, ordenadas)
         }
 
-        listaDias.adapter = ResumoAdapter(resumos)
+        // Ao tocar num dia, abre a tela com as transações desse dia
+        listaDias.adapter = ResumoAdapter(resumos) { dia ->
+            val intent = Intent(this, DetalheDiaActivity::class.java)
+            intent.putExtra(
+                DetalheDiaActivity.EXTRA_DIA_INICIO,
+                inicioDoDia(dia.transacoes.first().dataHora)
+            )
+            intent.putExtra(DetalheDiaActivity.EXTRA_DATA_TEXTO, dia.dataTexto)
+            startActivity(intent)
+        }
 
         // Totais do período inteiro
         val entrouTotal = filtradas.filter { it.tipo == "Recebido" }.sumOf { it.valor }
         val saiuTotal = filtradas.filter { it.tipo == "Enviado" }.sumOf { it.valor }
-        textoLiquido.text = String.format(Locale.US, "%.2f MT", entrouTotal - saiuTotal)
-        textoEntrou.text = String.format(Locale.US, "%.2f MT", entrouTotal)
-        textoSaiu.text = String.format(Locale.US, "%.2f MT", saiuTotal)
+        val liquido = entrouTotal - saiuTotal
+        val media = if (resumos.isNotEmpty()) liquido / resumos.size else 0.0
+
+        textoLiquido.text = mt(liquido)
+        textoMedia.text = "Média ${mt(media)}/dia"
+        textoQuantidade.text = "${filtradas.size} transações"
+        textoEntrou.text = mt(entrouTotal)
+        textoSaiu.text = mt(saiuTotal)
+
+        // Barras mostram a parte de entradas e saídas no total movimentado
+        val total = entrouTotal + saiuTotal
+        if (total > 0) {
+            val pctEntrou = (entrouTotal * 100 / total).toInt()
+            progressoEntrou.progress = pctEntrou
+            progressoSaiu.progress = 100 - pctEntrou
+        } else {
+            progressoEntrou.progress = 0
+            progressoSaiu.progress = 0
+        }
     }
 }
