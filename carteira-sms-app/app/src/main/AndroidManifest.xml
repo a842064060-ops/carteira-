@@ -22,6 +22,10 @@
             android:name=".DetalheDiaActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".AgentesActivity"
+            android:exported="false" />
+
     </application>
 
 </manifest>
