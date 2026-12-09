@@ -277,13 +277,14 @@ class MainActivity : AppCompatActivity() {
         textoEntrou.text = mt(entrouTotal)
         textoSaiu.text = mt(saiuTotal)
 
-        // Separa os movimentos: com agentes (depósitos e levantamentos) e entre pessoas
-        fun ehAgente(t: Transacao) = t.contraparte.contains("agente", ignoreCase = true)
-        val dosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Recebido" }.sumOf { it.valor }
-        val nosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Enviado" }.sumOf { it.valor }
-        val entrePessoas = filtradas.filter { !ehAgente(it) }.sumOf { it.valor }
-        textoTipos.text = "Nos agentes entrou: ${mt(dosAgentes)}\n" +
-            "Nos agentes saiu: ${mt(nosAgentes)}\n" +
+        // Separa os movimentos: depósitos e levantamentos em agentes, e entre pessoas
+        val depositos = filtradas.filter { it.categoria == "Deposito" }.sumOf { it.valor }
+        val levantamentos = filtradas.filter { it.categoria == "Levantamento" }.sumOf { it.valor }
+        val taxasAgentes = filtradas.filter { it.categoria == "Deposito" || it.categoria == "Levantamento" }.sumOf { it.taxa }
+        val entrePessoas = filtradas.filter { it.categoria == "Pessoa" }.sumOf { it.valor }
+        textoTipos.text = "Depósitos em agentes: ${mt(depositos)}\n" +
+            "Levantamentos em agentes: ${mt(levantamentos)}\n" +
+            "Taxas pagas aos agentes: ${mt(taxasAgentes)}\n" +
             "Entre pessoas (total movimentado): ${mt(entrePessoas)}"
 
         // Barras mostram a parte de entradas e saídas no total movimentado

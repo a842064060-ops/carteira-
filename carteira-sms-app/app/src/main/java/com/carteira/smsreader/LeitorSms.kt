@@ -32,7 +32,6 @@ object LeitorSms {
                 val data = it.getLong(idxDate)
 
                 val remetenteUpper = remetente.uppercase()
-                val corpoLower = corpo.lowercase()
 
                 when {
                     remetenteUpper.contains("M-PESA") || remetenteUpper.contains("MPESA") -> {
@@ -57,90 +56,115 @@ object LeitorSms {
         return null
     }
 
+    private fun extrairValorApos(texto: String, palavraChave: String): Double? {
+        val m = Pattern.compile(
+            Pattern.quote(palavraChave) + "\\D*?([0-9][0-9.,]*)\\s*MT",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(texto)
+        if (m.find()) {
+            return m.group(1)?.replace(",", "")?.toDoubleOrNull()
+        }
+        return null
+    }
+
+    private fun extrairSaldo(corpo: String): Double? {
+        // Cobre "novo saldo M-Pesa e de X MT", "Novo saldo: X MT", "saldo da tua conta e X MT" etc.
+        return Regex("(?:novo saldo|saldo).*?(?:e de|e|:)\\s*([0-9][0-9.,]*)\\s*MT", RegexOption.IGNORE_CASE)
+            .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
+    }
+
+    // ---------- M-PESA ----------
+
     private fun interpretarMpesa(corpo: String, data: Long): Transacao? {
         val c = corpo.lowercase()
         val valor = extrairPrimeiroValor(corpo) ?: return null
+        val saldo = extrairSaldo(corpo)
+        val taxa = extrairValorApos(corpo, "Taxa") ?: extrairValorApos(corpo, "taxa foi de") ?: 0.0
 
-        // Entradas: "Recebeu X do Agente...", "Recebeste X de...", "Depositaste X no agente..."
-        val entrada = c.contains("recebeu") || c.contains("recebeste") || c.contains("depositaste")
-        // Saídas: "levantaste X no agente...", "Efetuou um levantamento de X...", "Transferiste/Enviaste X..."
-        val saida = c.contains("levantaste") || c.contains("levantamento") ||
-            c.contains("transferiste") || c.contains("enviaste")
-
-        if (!entrada && !saida) return null
-
-        return Transacao(
-            tipo = if (entrada) "Recebido" else "Enviado",
-            servico = "M-Pesa",
-            valor = valor,
-            contraparte = rotuloContraparte(c, contraparteMpesa(corpo)),
-            dataHora = data,
-            saldoApos = extrairSaldo(corpo)
-        )
-    }
-
-    // Deixa o nome do agente com a ação: "Depositou no agente X", "Levantou no agente X"
-    private fun rotuloContraparte(c: String, base: String): String {
-        if (!base.startsWith("Agente: ")) return base
-        val nome = base.removePrefix("Agente: ")
-        return when {
-            c.contains("depositaste") -> "Depositou no agente $nome"
-            c.contains("levantaste") || c.contains("levantamento") -> "Levantou no agente $nome"
-            c.contains("recebeu") -> "Recebeu do agente $nome"
-            else -> "Agente: $nome"
+        // --- Levantamento no agente: "levantaste X no agente ID - NOME. O novo saldo..." ---
+        if (c.contains("levantaste") || c.contains("levantamento")) {
+            val nomeAgente = Regex("agente\\s+(?:id\\s+)?([0-9]+)\\s*-\\s*(.+?)\\.\\s*O\\s+(?:novo|teu)\\s+saldo", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.let { "${it[1]} - ${it[2].trim()}" }
+                ?: Regex("agente\\s+(?:id\\s+)?([0-9]+)\\s*-\\s*([^.]+)", RegexOption.IGNORE_CASE)
+                    .find(corpo)?.groupValues?.let { "${it[1]} - ${it[2].trim()}" }
+                ?: "Agente"
+            return Transacao("Enviado", "M-Pesa", valor, "Levantamento no agente $nomeAgente", data, saldo, "Levantamento", taxa)
         }
+
+        // --- Depósito no agente: "Depositaste o valor de X no agente NOME ..." ---
+        if (c.contains("depositaste")) {
+            val nomeAgente = Regex("agente\\s+([^.]+?)\\s*(?:aos|as|às)\\b", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)?.trim()
+                ?: Regex("agente\\s+([^.]+)", RegexOption.IGNORE_CASE)
+                    .find(corpo)?.groupValues?.getOrNull(1)?.trim()
+                ?: "Agente"
+            return Transacao("Recebido", "M-Pesa", valor, "Depósito no agente $nomeAgente", data, saldo, "Deposito", taxa)
+        }
+
+        // --- Recebimento de pessoa: "Recebeste X de TELEFONE - NOME ..." ---
+        if (c.contains("recebeste")) {
+            val contraparte = Regex("de\\s+([0-9]+)\\s*-\\s*([A-ZÀ-Ú ]+)", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(2)?.trim() ?: "Desconhecido"
+            return Transacao("Recebido", "M-Pesa", valor, contraparte, data, saldo, "Pessoa", taxa)
+        }
+
+        // --- Envio/transferência para pessoa ---
+        if (c.contains("transferiste") || c.contains("enviaste")) {
+            val contraparte = Regex("para\\s+([A-ZÀ-Ú0-9 ]+)", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)?.trim() ?: "Desconhecido"
+            return Transacao("Enviado", "M-Pesa", valor, contraparte, data, saldo, "Pessoa", taxa)
+        }
+
+        return null
     }
 
-    private fun extrairSaldo(corpo: String): Double? =
-        Regex("saldo.*?e de\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
-            .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-
-    // Descobre quem é a outra parte: agente (com nome) ou pessoa
-    private fun contraparteMpesa(corpo: String): String {
-        // "do Agente ID 513478, NOME as ..." ou "no agente Banca X aos ..."
-        val comHorario = Regex(
-            "agente\\s+(?:ID\\s+)?(?:[\\d-]+\\s*[,-]?\\s*)?([^.,]+?)\\s*,?\\s*(?:as|aos|às)\\b",
-            RegexOption.IGNORE_CASE
-        ).find(corpo)?.groupValues?.getOrNull(1)?.trim()
-        if (!comHorario.isNullOrEmpty()) return "Agente: $comHorario"
-
-        // "no agente 95104 - NOME. O novo saldo..."
-        val semHorario = Regex("agente\\s+([^.]+)", RegexOption.IGNORE_CASE)
-            .find(corpo)?.groupValues?.getOrNull(1)?.trim()
-        if (!semHorario.isNullOrEmpty()) return "Agente: $semHorario"
-
-        // Pessoa: "Recebeste X de 258... - NOME"
-        Regex("de\\s+([0-9]+)\\s*-\\s*([A-ZÀ-Ú ]+)", RegexOption.IGNORE_CASE)
-            .find(corpo)?.groupValues?.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-
-        // Pessoa: "Transferiste X para NOME"
-        Regex("para\\s+([A-ZÀ-Ú0-9 ]+)", RegexOption.IGNORE_CASE)
-            .find(corpo)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
-
-        return "Desconhecido"
-    }
+    // ---------- E-MOLA ----------
 
     private fun interpretarEmola(corpo: String, data: Long): Transacao? {
-        val corpoLower = corpo.lowercase()
+        val c = corpo.lowercase()
+        val valor = extrairPrimeiroValor(corpo) ?: return null
+        val taxa = extrairValorApos(corpo, "Taxa") ?: 0.0
 
-        // Recebimento: "Recebeu X.XXMT de TELEFONE, NOME as ..."
-        if (corpoLower.contains("recebeu")) {
-            val valor = extrairPrimeiroValor(corpo) ?: return null
+        // --- Levantamento no agente: "Efetuou um levantamento de X no Agente ID NUM, NOME as ..." ---
+        if (c.contains("levantamento") || c.contains("levantou")) {
+            val agenteId = Regex("agente\\s+id\\s+([0-9]+)", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)
+            val nomeAgente = Regex("agente\\s+id\\s+[0-9]+\\s*,\\s*([^,]+?)\\s*as\\b", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)?.trim()
+            val saldo = Regex("novo saldo:?\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
+            val rotulo = if (agenteId != null && nomeAgente != null) "$agenteId - $nomeAgente" else (nomeAgente ?: agenteId ?: "Agente")
+            return Transacao("Enviado", "E-Mola", valor, "Levantamento no agente $rotulo", data, saldo, "Levantamento", taxa)
+        }
+
+        // --- Depósito no agente: "Recebeu X do Agente ID NUM, NOME, as ..." ---
+        if (c.contains("recebeu") && c.contains("agente")) {
+            val agenteId = Regex("agente\\s+id\\s+([0-9]+)", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)
+            val nomeAgente = Regex("agente\\s+id\\s+[0-9]+\\s*,\\s*([^,]+?)\\s*,?\\s*as\\b", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)?.trim()
+            val saldo = Regex("novo saldo:?\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
+                .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
+            val rotulo = if (agenteId != null && nomeAgente != null) "$agenteId - $nomeAgente" else (nomeAgente ?: agenteId ?: "Agente")
+            return Transacao("Recebido", "E-Mola", valor, "Depósito no agente $rotulo", data, saldo, "Deposito", taxa)
+        }
+
+        // --- Recebimento de pessoa comum: "Recebeu X de TELEFONE, NOME as ..." ---
+        if (c.contains("recebeu")) {
             val contraparte = Regex("de\\s+([0-9]+)\\s*,\\s*([A-Za-zÀ-ú ]+)", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(2)?.trim() ?: "Desconhecido"
             val saldo = Regex("saldo\\s*e\\s*de\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-            return Transacao("Recebido", "E-Mola", valor, contraparte, data, saldo)
+            return Transacao("Recebido", "E-Mola", valor, contraparte, data, saldo, "Pessoa", taxa)
         }
 
-        // Envio: "Transferiste X.XXMT para conta NUMERO, nome: NOME ..."
-        if (corpoLower.contains("transferiste")) {
-            val valor = extrairPrimeiroValor(corpo) ?: return null
+        // --- Envio: "Transferiste X para conta NUMERO, nome: NOME ..." ---
+        if (c.contains("transferiste")) {
             val contraparte = Regex("nome:\\s*([A-Za-zÀ-ú ]+)", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(1)?.trim() ?: "Desconhecido"
             val saldo = Regex("conta\\s*e\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-            return Transacao("Enviado", "E-Mola", valor, contraparte, data, saldo)
+            return Transacao("Enviado", "E-Mola", valor, contraparte, data, saldo, "Pessoa", taxa)
         }
 
         return null

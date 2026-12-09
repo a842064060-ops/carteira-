@@ -30,7 +30,8 @@ class TransacaoAdapter(private val itens: List<Transacao>) :
         val t = itens[position]
         val recebido = t.tipo == "Recebido"
         holder.nome.text = t.contraparte
-        holder.detalhe.text = "${formatoHora.format(Date(t.dataHora))} · ${t.servico}"
+        val sufixoTaxa = if (t.taxa > 0) " · taxa %.2f MT".format(Locale.US, t.taxa) else ""
+        holder.detalhe.text = "${formatoHora.format(Date(t.dataHora))} · ${t.servico}$sufixoTaxa"
         holder.valor.text = String.format(Locale.US, "%s %.2f MT", if (recebido) "+" else "-", t.valor)
         holder.valor.setTextColor(Color.parseColor(if (recebido) "#2ECC71" else "#E74C3C"))
     }
