@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Tema do app: sem barra de título e com Poppins em todos os textos -->
+    <style name="Theme.MozWallet" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:textViewStyle">@style/Estilo.Texto</item>
+    </style>
+
+    <style name="Estilo.Texto" parent="Widget.AppCompat.TextView">
+        <item name="android:fontFamily">@font/poppins_regular</item>
+    </style>
+
+</resources>

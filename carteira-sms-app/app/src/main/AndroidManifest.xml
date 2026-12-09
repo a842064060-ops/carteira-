@@ -7,7 +7,7 @@
         android:allowBackup="true"
         android:label="Moz Wallet"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+        android:theme="@style/Theme.MozWallet">
 
         <activity
             android:name=".MainActivity"
