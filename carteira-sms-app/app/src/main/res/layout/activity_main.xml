@@ -1,307 +1,439 @@
-<?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#0B1F3A"
-    android:padding="16dp">
+package com.carteira.smsreader
 
-    <!-- Topo: líquido do período e pílulas -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/fundo_topo"
-        android:padding="20dp">
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.TreeMap
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Moz Wallet"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:fontFamily="@font/poppins_medium" />
+class MainActivity : AppCompatActivity() {
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="LÍQUIDO DO PERÍODO"
-            android:textColor="#B0C4DE"
-            android:textSize="12sp"
-            android:letterSpacing="0.08"
-            android:fontFamily="@font/poppins_medium" />
+    private enum class Periodo { HOJE, SEMANA, MES }
 
-        <TextView
-            android:id="@+id/textoLiquido"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="0.00 MT"
-            android:textColor="#FFFFFF"
-            android:textSize="36sp"
-            android:fontFamily="@font/poppins_medium" />
+    private val diaMs = 24L * 60 * 60 * 1000
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:orientation="horizontal">
+    private val mesMinimo: Calendar = primeiroDoMes(
+        Calendar.getInstance().apply { set(2026, Calendar.JUNE, 1) }
+    )
 
-            <TextView
-                android:id="@+id/textoMedia"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/fundo_pilula"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
-                android:text="Média 0.00 MT/dia"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp" />
+    private lateinit var listaDias: RecyclerView
+    private lateinit var textoLiquido: TextView
+    private lateinit var textoMedia: TextView
+    private lateinit var textoQuantidade: TextView
+    private lateinit var textoEntrou: TextView
+    private lateinit var textoSaiu: TextView
+    private lateinit var progressoEntrou: ProgressBar
+    private lateinit var progressoSaiu: ProgressBar
+    private lateinit var botaoHoje: TextView
+    private lateinit var botaoSemana: TextView
+    private lateinit var botaoMes: TextView
+    private lateinit var navMes: LinearLayout
+    private lateinit var botaoMesAnterior: TextView
+    private lateinit var botaoMesProximo: TextView
+    private lateinit var textoMes: TextView
+    private lateinit var campoPesquisa: EditText
+    private lateinit var botaoAgentes: TextView
 
-            <TextView
-                android:id="@+id/textoQuantidade"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/fundo_pilula"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="6dp"
-                android:text="0 transações"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
+    private var todasTransacoes: List<Transacao> = emptyList()
+    private var periodoAtual = Periodo.HOJE
+    private var mesSelecionado: Calendar = primeiroDoMes(Calendar.getInstance())
 
-    <!-- Botões de período -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:orientation="horizontal">
+    private val pedirPermissao = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedida ->
+        if (concedida) {
+            gerarRelatorio()
+        } else {
+            Toast.makeText(
+                this,
+                "Permissão de SMS é necessária para gerar o relatório",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
-        <TextView
-            android:id="@+id/botaoHoje"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/fundo_pilula"
-            android:gravity="center"
-            android:padding="10dp"
-            android:text="Hoje"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp" />
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
 
-        <TextView
-            android:id="@+id/botaoSemana"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/fundo_pilula"
-            android:gravity="center"
-            android:padding="10dp"
-            android:text="Semana"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp" />
+        listaDias = findViewById(R.id.listaDias)
+        listaDias.layoutManager = LinearLayoutManager(this)
 
-        <TextView
-            android:id="@+id/botaoMes"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/fundo_pilula"
-            android:gravity="center"
-            android:padding="10dp"
-            android:text="Mês"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp" />
-    </LinearLayout>
+        textoLiquido = findViewById(R.id.textoLiquido)
+        textoMedia = findViewById(R.id.textoMedia)
+        textoQuantidade = findViewById(R.id.textoQuantidade)
+        textoEntrou = findViewById(R.id.textoEntrou)
+        textoSaiu = findViewById(R.id.textoSaiu)
 
-    <!-- Escolha do mês (aparece só quando Mês está selecionado) -->
-    <LinearLayout
-        android:id="@+id/navMes"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
+        progressoEntrou = findViewById(R.id.progressoEntrou)
+        progressoSaiu = findViewById(R.id.progressoSaiu)
 
-        <TextView
-            android:id="@+id/botaoMesAnterior"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="‹"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp" />
+        botaoHoje = findViewById(R.id.botaoHoje)
+        botaoSemana = findViewById(R.id.botaoSemana)
+        botaoMes = findViewById(R.id.botaoMes)
 
-        <TextView
-            android:id="@+id/textoMes"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp"
-            android:fontFamily="@font/poppins_medium" />
+        navMes = findViewById(R.id.navMes)
+        botaoMesAnterior = findViewById(R.id.botaoMesAnterior)
+        botaoMesProximo = findViewById(R.id.botaoMesProximo)
+        textoMes = findViewById(R.id.textoMes)
 
-        <TextView
-            android:id="@+id/botaoMesProximo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
-            android:text="›"
-            android:textColor="#FFFFFF"
-            android:textSize="22sp" />
-    </LinearLayout>
+        campoPesquisa = findViewById(R.id.campoPesquisa)
+        botaoAgentes = findViewById(R.id.botaoAgentes)
 
-    <!-- Pesquisa por nome ou número -->
-    <EditText
-        android:id="@+id/campoPesquisa"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/fundo_pilula"
-        android:hint="Pesquisar nome ou número"
-        android:imeOptions="actionSearch"
-        android:inputType="text"
-        android:maxLines="1"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#B0C4DE"
-        android:textSize="15sp" />
+        findViewById<TextView>(R.id.botaoAtualizar).setOnClickListener {
+            verificarPermissaoEGerar()
+        }
 
-    <TextView
-        android:id="@+id/botaoAtualizar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/fundo_pilula_ativa"
-        android:gravity="center"
-        android:padding="14dp"
-        android:text="Ler mensagens e atualizar"
-        android:textColor="#FFFFFF"
-        android:textSize="15sp"
-        android:fontFamily="@font/poppins_medium" />
+        botaoHoje.setOnClickListener {
+            mudarPeriodo(Periodo.HOJE)
+        }
 
-    <!-- Entradas e saídas com barra de progresso -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:orientation="horizontal">
+        botaoSemana.setOnClickListener {
+            mudarPeriodo(Periodo.SEMANA)
+        }
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/fundo_cartao"
-            android:orientation="vertical"
-            android:padding="14dp">
+        botaoMes.setOnClickListener {
+            mudarPeriodo(Periodo.MES)
+        }
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="ENTRADAS"
-                android:textColor="#B0C4DE"
-                android:textSize="11sp" />
+        botaoMesAnterior.setOnClickListener {
+            mudarMes(-1)
+        }
 
-            <TextView
-                android:id="@+id/textoEntrou"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0.00 MT"
-                android:textColor="#2ECC71"
-                android:textSize="16sp"
-                android:fontFamily="@font/poppins_medium" />
+        botaoMesProximo.setOnClickListener {
+            mudarMes(1)
+        }
 
-            <ProgressBar
-                android:id="@+id/progressoEntrou"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="8dp"
-                android:max="100"
-                android:progress="0"
-                android:progressTint="#2ECC71"
-                android:progressBackgroundTint="#1C3D6E" />
-        </LinearLayout>
+        botaoAgentes.setOnClickListener {
+            abrirAgentes()
+        }
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="10dp"
-            android:background="@drawable/fundo_cartao"
-            android:orientation="vertical"
-            android:padding="14dp">
+        campoPesquisa.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(
+                s: CharSequence?,
+                start: Int,
+                count: Int,
+                after: Int
+            ) {}
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="SAÍDAS"
-                android:textColor="#B0C4DE"
-                android:textSize="11sp" />
+            override fun onTextChanged(
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
+            ) {}
 
-            <TextView
-                android:id="@+id/textoSaiu"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0.00 MT"
-                android:textColor="#E74C3C"
-                android:textSize="16sp"
-                android:fontFamily="@font/poppins_medium" />
+            override fun afterTextChanged(s: Editable?) {
+                atualizarTela()
+            }
+        })
 
-            <ProgressBar
-                android:id="@+id/progressoSaiu"
-                style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent"
-                android:layout_height="6dp"
-                android:layout_marginTop="8dp"
-                android:max="100"
-                android:progress="0"
-                android:progressTint="#E74C3C"
-                android:progressBackgroundTint="#1C3D6E" />
-        </LinearLayout>
-    </LinearLayout>
+        destacarPeriodo()
+    }
 
-    <!-- Movimentos separados por tipo -->
-    <TextView
-        android:id="@+id/textoTipos"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:background="@drawable/fundo_cartao"
-        android:padding="14dp"
-        android:lineSpacingExtra="4dp"
-        android:textColor="#FFFFFF"
-        android:textSize="14sp" />
+    private fun abrirAgentes() {
+        val (inicio, fim) = intervalo()
 
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:layout_marginBottom="8dp"
-        android:text="DIA POR DIA"
-        android:textColor="#B0C4DE"
-        android:textSize="13sp"
-        android:letterSpacing="0.08"
-        android:fontFamily="@font/poppins_medium" />
+        val intent = Intent(this, AgentesActivity::class.java)
+        intent.putExtra(AgentesActivity.EXTRA_INICIO, inicio)
+        intent.putExtra(AgentesActivity.EXTRA_FIM, fim)
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/listaDias"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        startActivity(intent)
+    }
 
-</LinearLayout>
+    private fun verificarPermissaoEGerar() {
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            gerarRelatorio()
+        } else {
+            pedirPermissao.launch(Manifest.permission.READ_SMS)
+        }
+    }
+
+    private fun mudarPeriodo(periodo: Periodo) {
+        periodoAtual = periodo
+        atualizarTela()
+    }
+
+    private fun mudarMes(delta: Int) {
+        val novo = Calendar.getInstance().apply {
+            timeInMillis = mesSelecionado.timeInMillis
+            add(Calendar.MONTH, delta)
+        }
+
+        val hoje = primeiroDoMes(Calendar.getInstance())
+
+        if (novo.before(mesMinimo) || novo.after(hoje)) return
+
+        mesSelecionado = novo
+        atualizarTela()
+    }
+
+    private fun gerarRelatorio() {
+        todasTransacoes = LeitorSms.lerTodasTransacoes(this)
+
+        if (todasTransacoes.isEmpty()) {
+            Toast.makeText(
+                this,
+                "Nenhuma transação do M-Pesa/E-Mola encontrada nas SMS",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        atualizarTela()
+
+        Toast.makeText(
+            this,
+            "Relatório atualizado: ${todasTransacoes.size} transações encontradas",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun zerarHora(cal: Calendar): Calendar {
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal
+    }
+
+    private fun primeiroDoMes(cal: Calendar): Calendar {
+        zerarHora(cal)
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        return cal
+    }
+
+    // Intervalo [início, fim) do período escolhido
+    private fun intervalo(): Pair<Long, Long> {
+        return when (periodoAtual) {
+
+            Periodo.HOJE -> {
+                val ini = zerarHora(Calendar.getInstance()).timeInMillis
+                Pair(ini, ini + diaMs)
+            }
+
+            Periodo.SEMANA -> {
+                val ini = zerarHora(Calendar.getInstance()).apply {
+                    add(Calendar.DAY_OF_YEAR, -6)
+                }
+                Pair(ini.timeInMillis, Long.MAX_VALUE)
+            }
+
+            Periodo.MES -> {
+                val ini = mesSelecionado.timeInMillis
+
+                val fim = Calendar.getInstance().apply {
+                    timeInMillis = ini
+                    add(Calendar.MONTH, 1)
+                }
+
+                Pair(ini, fim.timeInMillis)
+            }
+        }
+    }
+
+    private fun nomeDoMes(cal: Calendar): String {
+        val texto = SimpleDateFormat(
+            "MMMM yyyy",
+            Locale("pt", "PT")
+        ).format(cal.time)
+
+        return texto.substring(0, 1).uppercase(Locale.ROOT) +
+                texto.substring(1)
+    }
+
+    private fun mt(valor: Double): String {
+        return String.format(Locale.US, "%.2f MT", valor)
+    }
+
+    // Agrupa transações por dia, mais recente primeiro
+    private fun agruparPorDia(lista: List<Transacao>): List<ResumoDia> {
+        val formatoChave = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val formatoDia = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+
+        val porDia = TreeMap<String, MutableList<Transacao>>(
+            compareByDescending { it }
+        )
+
+        for (t in lista) {
+            porDia.getOrPut(
+                formatoChave.format(Date(t.dataHora))
+            ) { mutableListOf() }.add(t)
+        }
+
+        return porDia.values.map { grupo ->
+            val ordenadas = grupo.sortedByDescending { it.dataHora }
+
+            val entrou = ordenadas
+                .filter { it.tipo == "Recebido" }
+                .sumOf { it.valor }
+
+            val saiu = ordenadas
+                .filter { it.tipo == "Enviado" }
+                .sumOf { it.valor }
+
+            ResumoDia(
+                formatoDia.format(Date(ordenadas.first().dataHora)),
+                entrou,
+                saiu,
+                ordenadas
+            )
+        }
+    }
+
+    private fun abrirDia(dia: ResumoDia, busca: String) {
+        val intent = Intent(this, DetalheDiaActivity::class.java)
+
+        intent.putExtra(
+            DetalheDiaActivity.EXTRA_DIA_INICIO,
+            zerarHora(
+                Calendar.getInstance().apply {
+                    timeInMillis = dia.transacoes.first().dataHora
+                }
+            ).timeInMillis
+        )
+
+        intent.putExtra(
+            DetalheDiaActivity.EXTRA_DATA_TEXTO,
+            dia.dataTexto
+        )
+
+        intent.putExtra(
+            DetalheDiaActivity.EXTRA_BUSCA,
+            busca
+        )
+
+        startActivity(intent)
+    }
+
+    // Destaca o botão do período escolhido
+    private fun destacarPeriodo() {
+        val botoes = listOf(
+            Periodo.HOJE to botaoHoje,
+            Periodo.SEMANA to botaoSemana,
+            Periodo.MES to botaoMes
+        )
+
+        for ((periodo, botao) in botoes) {
+            val ativo = periodo == periodoAtual
+
+            botao.setBackgroundResource(
+                if (ativo) R.drawable.fundo_pilula_ativa
+                else R.drawable.fundo_pilula
+            )
+
+            botao.setTypeface(
+                null,
+                if (ativo) Typeface.BOLD else Typeface.NORMAL
+            )
+
+            botao.setTextColor(Color.WHITE)
+        }
+    }
+
+    private fun atualizarTela() {
+        destacarPeriodo()
+
+        navMes.visibility = if (periodoAtual == Periodo.MES) {
+            View.VISIBLE
+        } else {
+            View.GONE
+        }
+
+        textoMes.text = nomeDoMes(mesSelecionado)
+
+        if (todasTransacoes.isEmpty()) return
+
+        val (inicio, fim) = intervalo()
+
+        val busca = campoPesquisa.text.toString()
+            .trim()
+            .lowercase(Locale.getDefault())
+
+        // Filtra pelo período e pela pesquisa
+        val filtradas = todasTransacoes
+            .filter { t ->
+                t.dataHora >= inicio &&
+                        t.dataHora < fim &&
+                        (
+                                busca.isEmpty() ||
+                                        t.contraparte.lowercase(
+                                            Locale.getDefault()
+                                        ).contains(busca)
+                                )
+            }
+            .sortedByDescending { it.dataHora }
+
+        // Agrupa e mostra os dias
+        val dias = agruparPorDia(filtradas)
+
+        listaDias.adapter = ResumoAdapter(dias) { dia ->
+            abrirDia(dia, busca)
+        }
+
+        // Totais do período
+        val entrouTotal = filtradas
+            .filter { it.tipo == "Recebido" }
+            .sumOf { it.valor }
+
+        val saiuTotal = filtradas
+            .filter { it.tipo == "Enviado" }
+            .sumOf { it.valor }
+
+        val liquido = entrouTotal - saiuTotal
+
+        textoLiquido.text = mt(liquido)
+
+        if (busca.isEmpty()) {
+            val media = if (dias.isNotEmpty()) {
+                liquido / dias.size
+            } else {
+                0.0
+            }
+
+            textoMedia.text = "Média ${mt(media)}/dia"
+        } else {
+            textoMedia.text = "Pesquisa: ${campoPesquisa.text.toString().trim()}"
+        }
+
+        textoQuantidade.text = "${filtradas.size} transações"
+        textoEntrou.text = mt(entrouTotal)
+        textoSaiu.text = mt(saiuTotal)
+
+        // Barras de entradas e saídas
+        val total = entrouTotal + saiuTotal
+
+        if (total > 0) {
+            val pctEntrou = (entrouTotal * 100 / total).toInt()
+
+            progressoEntrou.progress = pctEntrou
+            progressoSaiu.progress = 100 - pctEntrou
+        } else {
+            progressoEntrou.progress = 0
+            progressoSaiu.progress = 0
+        }
+    }
+}
