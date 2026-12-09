@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var botaoMesProximo: TextView
     private lateinit var textoMes: TextView
     private lateinit var campoPesquisa: EditText
+    private lateinit var textoTipos: TextView
 
     private var todasTransacoes: List<Transacao> = emptyList()
     private var periodoAtual = Periodo.HOJE
@@ -88,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         botaoMesProximo = findViewById(R.id.botaoMesProximo)
         textoMes = findViewById(R.id.textoMes)
         campoPesquisa = findViewById(R.id.campoPesquisa)
+        textoTipos = findViewById(R.id.textoTipos)
 
         findViewById<TextView>(R.id.botaoAtualizar).setOnClickListener {
             verificarPermissaoEGerar()
@@ -209,13 +211,14 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun abrirDia(dia: ResumoDia) {
+    private fun abrirDia(dia: ResumoDia, busca: String) {
         val intent = Intent(this, DetalheDiaActivity::class.java)
         intent.putExtra(
             DetalheDiaActivity.EXTRA_DIA_INICIO,
             zerarHora(Calendar.getInstance().apply { timeInMillis = dia.transacoes.first().dataHora }).timeInMillis
         )
         intent.putExtra(DetalheDiaActivity.EXTRA_DATA_TEXTO, dia.dataTexto)
+        intent.putExtra(DetalheDiaActivity.EXTRA_BUSCA, busca)
         startActivity(intent)
     }
 
@@ -254,12 +257,9 @@ class MainActivity : AppCompatActivity() {
             }
             .sortedByDescending { it.dataHora }
 
+        // Mostra sempre os dias; com pesquisa, só os dias em que a pessoa aparece
         val dias = agruparPorDia(filtradas)
-        if (busca.isEmpty()) {
-            listaDias.adapter = ResumoAdapter(dias) { dia -> abrirDia(dia) }
-        } else {
-            listaDias.adapter = TransacaoAdapter(filtradas)
-        }
+        listaDias.adapter = ResumoAdapter(dias) { dia -> abrirDia(dia, busca) }
 
         // Totais do que está a aparecer na tela
         val entrouTotal = filtradas.filter { it.tipo == "Recebido" }.sumOf { it.valor }
@@ -276,6 +276,15 @@ class MainActivity : AppCompatActivity() {
         textoQuantidade.text = "${filtradas.size} transações"
         textoEntrou.text = mt(entrouTotal)
         textoSaiu.text = mt(saiuTotal)
+
+        // Separa os movimentos: com agentes (depósitos e levantamentos) e entre pessoas
+        fun ehAgente(t: Transacao) = t.contraparte.contains("agente", ignoreCase = true)
+        val dosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Recebido" }.sumOf { it.valor }
+        val nosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Enviado" }.sumOf { it.valor }
+        val entrePessoas = filtradas.filter { !ehAgente(it) }.sumOf { it.valor }
+        textoTipos.text = "Nos agentes entrou: ${mt(dosAgentes)}\n" +
+            "Nos agentes saiu: ${mt(nosAgentes)}\n" +
+            "Entre pessoas (total movimentado): ${mt(entrePessoas)}"
 
         // Barras mostram a parte de entradas e saídas no total movimentado
         val total = entrouTotal + saiuTotal
