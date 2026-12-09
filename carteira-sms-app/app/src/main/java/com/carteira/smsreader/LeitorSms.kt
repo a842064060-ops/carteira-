@@ -58,29 +58,54 @@ object LeitorSms {
     }
 
     private fun interpretarMpesa(corpo: String, data: Long): Transacao? {
-        val corpoLower = corpo.lowercase()
+        val c = corpo.lowercase()
+        val valor = extrairPrimeiroValor(corpo) ?: return null
 
-        // Recebimento: "Recebeste X.XXMT de TELEFONE - NOME ..."
-        if (corpoLower.contains("recebeste")) {
-            val valor = extrairPrimeiroValor(corpo) ?: return null
-            val contraparte = Regex("de\\s+([0-9]+)\\s*-\\s*([A-ZÀ-Ú ]+)", RegexOption.IGNORE_CASE)
-                .find(corpo)?.groupValues?.getOrNull(2)?.trim() ?: "Desconhecido"
-            val saldo = Regex("saldo.*?e de\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
-                .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-            return Transacao("Recebido", "M-Pesa", valor, contraparte, data, saldo)
-        }
+        // Entradas: "Recebeu X do Agente...", "Recebeste X de...", "Depositaste X no agente..."
+        val entrada = c.contains("recebeu") || c.contains("recebeste") || c.contains("depositaste")
+        // Saídas: "levantaste X no agente...", "Efetuou um levantamento de X...", "Transferiste/Enviaste X..."
+        val saida = c.contains("levantaste") || c.contains("levantamento") ||
+            c.contains("transferiste") || c.contains("enviaste")
 
-        // Envio/transferência (caso apareça "Transferiste" ou "Enviaste")
-        if (corpoLower.contains("transferiste") || corpoLower.contains("enviaste") || corpoLower.contains("levantaste")) {
-            val valor = extrairPrimeiroValor(corpo) ?: return null
-            val contraparte = Regex("para\\s+([A-ZÀ-Ú0-9 ]+)", RegexOption.IGNORE_CASE)
-                .find(corpo)?.groupValues?.getOrNull(1)?.trim() ?: "Desconhecido"
-            val saldo = Regex("saldo.*?e de\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
-                .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-            return Transacao("Enviado", "M-Pesa", valor, contraparte, data, saldo)
-        }
+        if (!entrada && !saida) return null
 
-        return null
+        return Transacao(
+            tipo = if (entrada) "Recebido" else "Enviado",
+            servico = "M-Pesa",
+            valor = valor,
+            contraparte = contraparteMpesa(corpo),
+            dataHora = data,
+            saldoApos = extrairSaldo(corpo)
+        )
+    }
+
+    private fun extrairSaldo(corpo: String): Double? =
+        Regex("saldo.*?e de\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
+            .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
+
+    // Descobre quem é a outra parte: agente (com nome) ou pessoa
+    private fun contraparteMpesa(corpo: String): String {
+        // "do Agente ID 513478, NOME as ..." ou "no agente Banca X aos ..."
+        val comHorario = Regex(
+            "agente\\s+(?:ID\\s+)?(?:[\\d-]+\\s*[,-]?\\s*)?([^.,]+?)\\s*,?\\s*(?:as|aos|às)\\b",
+            RegexOption.IGNORE_CASE
+        ).find(corpo)?.groupValues?.getOrNull(1)?.trim()
+        if (!comHorario.isNullOrEmpty()) return "Agente: $comHorario"
+
+        // "no agente 95104 - NOME. O novo saldo..."
+        val semHorario = Regex("agente\\s+([^.]+)", RegexOption.IGNORE_CASE)
+            .find(corpo)?.groupValues?.getOrNull(1)?.trim()
+        if (!semHorario.isNullOrEmpty()) return "Agente: $semHorario"
+
+        // Pessoa: "Recebeste X de 258... - NOME"
+        Regex("de\\s+([0-9]+)\\s*-\\s*([A-ZÀ-Ú ]+)", RegexOption.IGNORE_CASE)
+            .find(corpo)?.groupValues?.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+
+        // Pessoa: "Transferiste X para NOME"
+        Regex("para\\s+([A-ZÀ-Ú0-9 ]+)", RegexOption.IGNORE_CASE)
+            .find(corpo)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+
+        return "Desconhecido"
     }
 
     private fun interpretarEmola(corpo: String, data: Long): Transacao? {
