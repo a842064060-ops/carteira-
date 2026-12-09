@@ -6,6 +6,11 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -24,6 +29,13 @@ class MainActivity : AppCompatActivity() {
 
     private enum class Periodo { HOJE, SEMANA, MES }
 
+    private val diaMs = 24L * 60 * 60 * 1000
+
+    // Primeiro mês que o app deixa escolher
+    private val mesMinimo: Calendar = primeiroDoMes(
+        Calendar.getInstance().apply { set(2026, Calendar.JUNE, 1) }
+    )
+
     private lateinit var listaDias: RecyclerView
     private lateinit var textoLiquido: TextView
     private lateinit var textoMedia: TextView
@@ -35,9 +47,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var botaoHoje: TextView
     private lateinit var botaoSemana: TextView
     private lateinit var botaoMes: TextView
+    private lateinit var navMes: LinearLayout
+    private lateinit var botaoMesAnterior: TextView
+    private lateinit var botaoMesProximo: TextView
+    private lateinit var textoMes: TextView
+    private lateinit var campoPesquisa: EditText
 
     private var todasTransacoes: List<Transacao> = emptyList()
     private var periodoAtual = Periodo.HOJE
+    private var mesSelecionado: Calendar = primeiroDoMes(Calendar.getInstance())
 
     private val pedirPermissao = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -65,6 +83,11 @@ class MainActivity : AppCompatActivity() {
         botaoHoje = findViewById(R.id.botaoHoje)
         botaoSemana = findViewById(R.id.botaoSemana)
         botaoMes = findViewById(R.id.botaoMes)
+        navMes = findViewById(R.id.navMes)
+        botaoMesAnterior = findViewById(R.id.botaoMesAnterior)
+        botaoMesProximo = findViewById(R.id.botaoMesProximo)
+        textoMes = findViewById(R.id.textoMes)
+        campoPesquisa = findViewById(R.id.campoPesquisa)
 
         findViewById<TextView>(R.id.botaoAtualizar).setOnClickListener {
             verificarPermissaoEGerar()
@@ -72,6 +95,17 @@ class MainActivity : AppCompatActivity() {
         botaoHoje.setOnClickListener { mudarPeriodo(Periodo.HOJE) }
         botaoSemana.setOnClickListener { mudarPeriodo(Periodo.SEMANA) }
         botaoMes.setOnClickListener { mudarPeriodo(Periodo.MES) }
+        botaoMesAnterior.setOnClickListener { mudarMes(-1) }
+        botaoMesProximo.setOnClickListener { mudarMes(1) }
+
+        // Atualiza a lista enquanto a pessoa digita
+        campoPesquisa.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                atualizarTela()
+            }
+        })
 
         destacarPeriodo()
     }
@@ -91,6 +125,17 @@ class MainActivity : AppCompatActivity() {
         atualizarTela()
     }
 
+    private fun mudarMes(delta: Int) {
+        val novo = Calendar.getInstance().apply {
+            timeInMillis = mesSelecionado.timeInMillis
+            add(Calendar.MONTH, delta)
+        }
+        val hoje = primeiroDoMes(Calendar.getInstance())
+        if (novo.before(mesMinimo) || novo.after(hoje)) return
+        mesSelecionado = novo
+        atualizarTela()
+    }
+
     private fun gerarRelatorio() {
         todasTransacoes = LeitorSms.lerTodasTransacoes(this)
 
@@ -103,33 +148,76 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Relatório atualizado: ${todasTransacoes.size} transações encontradas", Toast.LENGTH_SHORT).show()
     }
 
-    // Início do período escolhido, à meia-noite
-    private fun inicioDoPeriodo(periodo: Periodo): Long {
-        val cal = Calendar.getInstance()
+    private fun zerarHora(cal: Calendar): Calendar {
         cal.set(Calendar.HOUR_OF_DAY, 0)
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
         cal.set(Calendar.MILLISECOND, 0)
-        when (periodo) {
-            Periodo.HOJE -> Unit
-            Periodo.SEMANA -> cal.add(Calendar.DAY_OF_YEAR, -6)
-            Periodo.MES -> cal.set(Calendar.DAY_OF_MONTH, 1)
-        }
-        return cal.timeInMillis
+        return cal
     }
 
-    // Início de um dia específico (à meia-noite)
-    private fun inicioDoDia(ms: Long): Long {
-        val cal = Calendar.getInstance()
-        cal.timeInMillis = ms
-        cal.set(Calendar.HOUR_OF_DAY, 0)
-        cal.set(Calendar.MINUTE, 0)
-        cal.set(Calendar.SECOND, 0)
-        cal.set(Calendar.MILLISECOND, 0)
-        return cal.timeInMillis
+    private fun primeiroDoMes(cal: Calendar): Calendar {
+        zerarHora(cal)
+        cal.set(Calendar.DAY_OF_MONTH, 1)
+        return cal
+    }
+
+    // Intervalo [início, fim) do período escolhido
+    private fun intervalo(): Pair<Long, Long> {
+        return when (periodoAtual) {
+            Periodo.HOJE -> {
+                val ini = zerarHora(Calendar.getInstance()).timeInMillis
+                Pair(ini, ini + diaMs)
+            }
+            Periodo.SEMANA -> {
+                val ini = zerarHora(Calendar.getInstance()).apply { add(Calendar.DAY_OF_YEAR, -6) }
+                Pair(ini.timeInMillis, Long.MAX_VALUE)
+            }
+            Periodo.MES -> {
+                val ini = mesSelecionado.timeInMillis
+                val fim = Calendar.getInstance().apply {
+                    timeInMillis = ini
+                    add(Calendar.MONTH, 1)
+                }
+                Pair(ini, fim.timeInMillis)
+            }
+        }
+    }
+
+    private fun nomeDoMes(cal: Calendar): String {
+        val texto = SimpleDateFormat("MMMM yyyy", Locale("pt", "PT")).format(cal.time)
+        return texto.substring(0, 1).uppercase(Locale.ROOT) + texto.substring(1)
     }
 
     private fun mt(valor: Double): String = String.format(Locale.US, "%.2f MT", valor)
+
+    // Agrupa transações por dia, mais recente primeiro
+    private fun agruparPorDia(lista: List<Transacao>): List<ResumoDia> {
+        val formatoChave = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val formatoDia = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+        val porDia = TreeMap<String, MutableList<Transacao>>(compareByDescending { it })
+
+        for (t in lista) {
+            porDia.getOrPut(formatoChave.format(Date(t.dataHora))) { mutableListOf() }.add(t)
+        }
+
+        return porDia.values.map { grupo ->
+            val ordenadas = grupo.sortedByDescending { it.dataHora }
+            val entrou = ordenadas.filter { it.tipo == "Recebido" }.sumOf { it.valor }
+            val saiu = ordenadas.filter { it.tipo == "Enviado" }.sumOf { it.valor }
+            ResumoDia(formatoDia.format(Date(ordenadas.first().dataHora)), entrou, saiu, ordenadas)
+        }
+    }
+
+    private fun abrirDia(dia: ResumoDia) {
+        val intent = Intent(this, DetalheDiaActivity::class.java)
+        intent.putExtra(
+            DetalheDiaActivity.EXTRA_DIA_INICIO,
+            zerarHora(Calendar.getInstance().apply { timeInMillis = dia.transacoes.first().dataHora }).timeInMillis
+        )
+        intent.putExtra(DetalheDiaActivity.EXTRA_DATA_TEXTO, dia.dataTexto)
+        startActivity(intent)
+    }
 
     // Destaca o botão do período escolhido e apaga o destaque dos outros
     private fun destacarPeriodo() {
@@ -150,48 +238,41 @@ class MainActivity : AppCompatActivity() {
 
     private fun atualizarTela() {
         destacarPeriodo()
+        navMes.visibility = if (periodoAtual == Periodo.MES) View.VISIBLE else View.GONE
+        textoMes.text = nomeDoMes(mesSelecionado)
+
         if (todasTransacoes.isEmpty()) return
 
-        val inicio = inicioDoPeriodo(periodoAtual)
-        val filtradas = todasTransacoes.filter { it.dataHora >= inicio }
+        val (inicio, fim) = intervalo()
+        val busca = campoPesquisa.text.toString().trim().lowercase(Locale.getDefault())
 
-        // Agrupa por dia. A chave yyyyMMdd ordena certo (mais recente primeiro)
-        val formatoChave = SimpleDateFormat("yyyyMMdd", Locale.US)
-        val porDia = TreeMap<String, MutableList<Transacao>>(compareByDescending { it })
+        // Filtra pelo período e, se houver pesquisa, pelo nome ou número
+        val filtradas = todasTransacoes
+            .filter { t ->
+                t.dataHora >= inicio && t.dataHora < fim &&
+                    (busca.isEmpty() || t.contraparte.lowercase(Locale.getDefault()).contains(busca))
+            }
+            .sortedByDescending { it.dataHora }
 
-        for (t in filtradas) {
-            val chave = formatoChave.format(Date(t.dataHora))
-            porDia.getOrPut(chave) { mutableListOf() }.add(t)
+        val dias = agruparPorDia(filtradas)
+        if (busca.isEmpty()) {
+            listaDias.adapter = ResumoAdapter(dias) { dia -> abrirDia(dia) }
+        } else {
+            listaDias.adapter = TransacaoAdapter(filtradas)
         }
 
-        val formatoDia = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-        val resumos = porDia.values.map { lista ->
-            val ordenadas = lista.sortedByDescending { it.dataHora }
-            val entrou = ordenadas.filter { it.tipo == "Recebido" }.sumOf { it.valor }
-            val saiu = ordenadas.filter { it.tipo == "Enviado" }.sumOf { it.valor }
-            val dataTexto = formatoDia.format(Date(ordenadas.first().dataHora))
-            ResumoDia(dataTexto, entrou, saiu, ordenadas)
-        }
-
-        // Ao tocar num dia, abre a tela com as transações desse dia
-        listaDias.adapter = ResumoAdapter(resumos) { dia ->
-            val intent = Intent(this, DetalheDiaActivity::class.java)
-            intent.putExtra(
-                DetalheDiaActivity.EXTRA_DIA_INICIO,
-                inicioDoDia(dia.transacoes.first().dataHora)
-            )
-            intent.putExtra(DetalheDiaActivity.EXTRA_DATA_TEXTO, dia.dataTexto)
-            startActivity(intent)
-        }
-
-        // Totais do período inteiro
+        // Totais do que está a aparecer na tela
         val entrouTotal = filtradas.filter { it.tipo == "Recebido" }.sumOf { it.valor }
         val saiuTotal = filtradas.filter { it.tipo == "Enviado" }.sumOf { it.valor }
         val liquido = entrouTotal - saiuTotal
-        val media = if (resumos.isNotEmpty()) liquido / resumos.size else 0.0
 
         textoLiquido.text = mt(liquido)
-        textoMedia.text = "Média ${mt(media)}/dia"
+        if (busca.isEmpty()) {
+            val media = if (dias.isNotEmpty()) liquido / dias.size else 0.0
+            textoMedia.text = "Média ${mt(media)}/dia"
+        } else {
+            textoMedia.text = "Pesquisa: ${campoPesquisa.text.toString().trim()}"
+        }
         textoQuantidade.text = "${filtradas.size} transações"
         textoEntrou.text = mt(entrouTotal)
         textoSaiu.text = mt(saiuTotal)
