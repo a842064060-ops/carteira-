@@ -12,6 +12,7 @@ class DetalheDiaActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_DIA_INICIO = "dia_inicio"
         const val EXTRA_DATA_TEXTO = "data_texto"
+        const val EXTRA_BUSCA = "busca"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,13 +22,17 @@ class DetalheDiaActivity : AppCompatActivity() {
         val inicio = intent.getLongExtra(EXTRA_DIA_INICIO, 0L)
         val dataTexto = intent.getStringExtra(EXTRA_DATA_TEXTO) ?: ""
         val fim = inicio + 24L * 60 * 60 * 1000
+        val busca = (intent.getStringExtra(EXTRA_BUSCA) ?: "").lowercase(Locale.getDefault())
 
         findViewById<TextView>(R.id.botaoVoltar).setOnClickListener { finish() }
         findViewById<TextView>(R.id.tituloDia).text = dataTexto
 
         // Só as transações deste dia, da mais recente para a mais antiga
         val doDia = LeitorSms.lerTodasTransacoes(this)
-            .filter { it.dataHora >= inicio && it.dataHora < fim }
+            .filter { t ->
+                t.dataHora >= inicio && t.dataHora < fim &&
+                    (busca.isEmpty() || t.contraparte.lowercase(Locale.getDefault()).contains(busca))
+            }
             .sortedByDescending { it.dataHora }
 
         val entrou = doDia.filter { it.tipo == "Recebido" }.sumOf { it.valor }
