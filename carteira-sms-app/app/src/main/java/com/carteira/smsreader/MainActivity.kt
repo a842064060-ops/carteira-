@@ -53,6 +53,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textoMes: TextView
     private lateinit var campoPesquisa: EditText
     private lateinit var botaoAgentes: View
+    private lateinit var graficoServicos: GraficoServicosView
+    private lateinit var textoPctMpesa: TextView
+    private lateinit var textoPctEmola: TextView
+    private lateinit var textoValorMpesa: TextView
+    private lateinit var textoValorEmola: TextView
 
     private var todasTransacoes: List<Transacao> = emptyList()
     private var transacoesFiltradasAtual: List<Transacao> = emptyList()
@@ -91,6 +96,11 @@ class MainActivity : AppCompatActivity() {
         textoMes = findViewById(R.id.textoMes)
         campoPesquisa = findViewById(R.id.campoPesquisa)
         botaoAgentes = findViewById(R.id.botaoAgentes)
+        graficoServicos = findViewById(R.id.graficoServicos)
+        textoPctMpesa = findViewById(R.id.textoPctMpesa)
+        textoPctEmola = findViewById(R.id.textoPctEmola)
+        textoValorMpesa = findViewById(R.id.textoValorMpesa)
+        textoValorEmola = findViewById(R.id.textoValorEmola)
 
         findViewById<TextView>(R.id.botaoAtualizar).setOnClickListener {
             verificarPermissaoEGerar()
@@ -218,6 +228,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun mt(valor: Double): String = String.format(Locale.US, "%.2f MT", valor)
 
+    // Ex.: percentual(300.0, 1000.0) -> "30%"
+    private fun percentual(parte: Double, total: Double): String {
+        if (total <= 0) return "0%"
+        return String.format(Locale.US, "%.0f%%", parte * 100 / total)
+    }
+
     // Agrupa transações por dia, mais recente primeiro
     private fun agruparPorDia(lista: List<Transacao>): List<ResumoDia> {
         val formatoChave = SimpleDateFormat("yyyyMMdd", Locale.US)
@@ -304,6 +320,18 @@ class MainActivity : AppCompatActivity() {
 
         // Guarda as transações filtradas para a tela de Agentes (aberta pelo botão)
         transacoesFiltradasAtual = filtradas
+
+        // Quanto cada serviço movimentou (entradas + saídas) e a porcentagem de cada um
+        val valorMpesa = filtradas.filter { it.servico == "M-Pesa" }.sumOf { it.valor }
+        val valorEmola = filtradas.filter { it.servico == "E-Mola" }.sumOf { it.valor }
+        val totalServicos = valorMpesa + valorEmola
+
+        val centro = if (totalServicos > 0) mt(totalServicos) else ""
+        graficoServicos.definir(valorMpesa, valorEmola, centro)
+        textoPctMpesa.text = percentual(valorMpesa, totalServicos)
+        textoPctEmola.text = percentual(valorEmola, totalServicos)
+        textoValorMpesa.text = mt(valorMpesa)
+        textoValorEmola.text = mt(valorEmola)
 
         // Barras mostram a parte de entradas e saídas no total movimentado
         val total = entrouTotal + saiuTotal
