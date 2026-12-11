@@ -5,11 +5,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-// Guarda as transações num arquivo do próprio app para abrir já com os dados
+// Guarda as transações num arquivo do próprio app para abrir já com os dados,
+// e serve também para passar listas de transações entre telas (em memória,
+// sem depender do limite de tamanho do Intent)
 object Cache {
     private const val ARQUIVO = "transacoes.json"
 
-    fun salvar(context: Context, lista: List<Transacao>) {
+    // Usado só para levar a lista filtrada até a tela de Agentes nesta mesma sessão do app
+    var transacoesParaAgentes: List<Transacao> = emptyList()
+
+    fun paraJson(lista: List<Transacao>): String {
         val array = JSONArray()
         for (t in lista) {
             array.put(JSONObject().apply {
@@ -19,18 +24,16 @@ object Cache {
                 put("contraparte", t.contraparte)
                 put("dataHora", t.dataHora)
                 if (t.saldoApos != null) put("saldoApos", t.saldoApos) else put("saldoApos", JSONObject.NULL)
+                put("categoria", t.categoria)
+                put("taxa", t.taxa)
             })
         }
-        val temp = File(context.filesDir, "$ARQUIVO.tmp")
-        temp.writeText(array.toString())
-        temp.renameTo(File(context.filesDir, ARQUIVO))
+        return array.toString()
     }
 
-    fun carregar(context: Context): List<Transacao> {
-        val arquivo = File(context.filesDir, ARQUIVO)
-        if (!arquivo.exists()) return emptyList()
+    fun deJson(texto: String): List<Transacao> {
         return try {
-            val array = JSONArray(arquivo.readText())
+            val array = JSONArray(texto)
             List(array.length()) { i ->
                 val o = array.getJSONObject(i)
                 Transacao(
@@ -39,11 +42,25 @@ object Cache {
                     valor = o.getDouble("valor"),
                     contraparte = o.getString("contraparte"),
                     dataHora = o.getLong("dataHora"),
-                    saldoApos = if (o.isNull("saldoApos")) null else o.getDouble("saldoApos")
+                    saldoApos = if (o.isNull("saldoApos")) null else o.getDouble("saldoApos"),
+                    categoria = if (o.has("categoria")) o.getString("categoria") else "Pessoa",
+                    taxa = if (o.has("taxa")) o.getDouble("taxa") else 0.0
                 )
             }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    fun salvar(context: Context, lista: List<Transacao>) {
+        val temp = File(context.filesDir, "$ARQUIVO.tmp")
+        temp.writeText(paraJson(lista))
+        temp.renameTo(File(context.filesDir, ARQUIVO))
+    }
+
+    fun carregar(context: Context): List<Transacao> {
+        val arquivo = File(context.filesDir, ARQUIVO)
+        if (!arquivo.exists()) return emptyList()
+        return deJson(arquivo.readText())
     }
 }

@@ -52,9 +52,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var botaoMesProximo: TextView
     private lateinit var textoMes: TextView
     private lateinit var campoPesquisa: EditText
-    private lateinit var textoTipos: TextView
+    private lateinit var botaoAgentes: View
 
     private var todasTransacoes: List<Transacao> = emptyList()
+    private var transacoesFiltradasAtual: List<Transacao> = emptyList()
     private var periodoAtual = Periodo.HOJE
     private var mesSelecionado: Calendar = primeiroDoMes(Calendar.getInstance())
 
@@ -89,10 +90,14 @@ class MainActivity : AppCompatActivity() {
         botaoMesProximo = findViewById(R.id.botaoMesProximo)
         textoMes = findViewById(R.id.textoMes)
         campoPesquisa = findViewById(R.id.campoPesquisa)
-        textoTipos = findViewById(R.id.textoTipos)
+        botaoAgentes = findViewById(R.id.botaoAgentes)
 
         findViewById<TextView>(R.id.botaoAtualizar).setOnClickListener {
             verificarPermissaoEGerar()
+        }
+        botaoAgentes.setOnClickListener {
+            Cache.transacoesParaAgentes = transacoesFiltradasAtual
+            startActivity(Intent(this, AgentesActivity::class.java))
         }
         botaoHoje.setOnClickListener { mudarPeriodo(Periodo.HOJE) }
         botaoSemana.setOnClickListener { mudarPeriodo(Periodo.SEMANA) }
@@ -297,14 +302,8 @@ class MainActivity : AppCompatActivity() {
         textoEntrou.text = mt(entrouTotal)
         textoSaiu.text = mt(saiuTotal)
 
-        // Separa os movimentos: com agentes (depósitos e levantamentos) e entre pessoas
-        fun ehAgente(t: Transacao) = t.contraparte.contains("agente", ignoreCase = true)
-        val dosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Recebido" }.sumOf { it.valor }
-        val nosAgentes = filtradas.filter { ehAgente(it) && it.tipo == "Enviado" }.sumOf { it.valor }
-        val entrePessoas = filtradas.filter { !ehAgente(it) }.sumOf { it.valor }
-        textoTipos.text = "Nos agentes entrou: ${mt(dosAgentes)}\n" +
-            "Nos agentes saiu: ${mt(nosAgentes)}\n" +
-            "Entre pessoas (total movimentado): ${mt(entrePessoas)}"
+        // Guarda as transações filtradas para a tela de Agentes (aberta pelo botão)
+        transacoesFiltradasAtual = filtradas
 
         // Barras mostram a parte de entradas e saídas no total movimentado
         val total = entrouTotal + saiuTotal
