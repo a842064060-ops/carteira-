@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#0B1F3A"
+    android:padding="16dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/botaoVoltar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="‹ Voltar"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="Movimentos em Agentes"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp"
+            android:fontFamily="@font/poppins_medium" />
+
+        <View
+            android:layout_width="60dp"
+            android:layout_height="1dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:background="@drawable/fundo_cartao"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="DEPÓSITOS EM AGENTES"
+            android:textColor="#B0C4DE"
+            android:textSize="11sp"
+            android:letterSpacing="0.06" />
+
+        <TextView
+            android:id="@+id/textoDepositos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="0.00 MT"
+            android:textColor="#2ECC71"
+            android:textSize="22sp"
+            android:fontFamily="@font/poppins_medium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="LEVANTAMENTOS EM AGENTES"
+            android:textColor="#B0C4DE"
+            android:textSize="11sp"
+            android:letterSpacing="0.06" />
+
+        <TextView
+            android:id="@+id/textoLevantamentos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="0.00 MT"
+            android:textColor="#E74C3C"
+            android:textSize="22sp"
+            android:fontFamily="@font/poppins_medium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="TAXAS PAGAS AOS AGENTES"
+            android:textColor="#B0C4DE"
+            android:textSize="11sp"
+            android:letterSpacing="0.06" />
+
+        <TextView
+            android:id="@+id/textoTaxas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="0.00 MT"
+            android:textColor="#F39C12"
+            android:textSize="22sp"
+            android:fontFamily="@font/poppins_medium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="ENTRE PESSOAS (TOTAL MOVIMENTADO)"
+            android:textColor="#B0C4DE"
+            android:textSize="11sp"
+            android:letterSpacing="0.06" />
+
+        <TextView
+            android:id="@+id/textoEntrePessoas"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="0.00 MT"
+            android:textColor="#FFFFFF"
+            android:textSize="22sp"
+            android:fontFamily="@font/poppins_medium" />
+
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:layout_marginBottom="8dp"
+        android:text="MOVIMENTOS COM AGENTES"
+        android:textColor="#B0C4DE"
+        android:textSize="13sp"
+        android:letterSpacing="0.08"
+        android:fontFamily="@font/poppins_medium" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/listaAgentes"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>
