@@ -73,7 +73,7 @@
             android:text="0.00 MT"
             android:textColor="#FFFFFF"
             android:textSize="36sp"
-            android:fontFamily="@font/poppins_medium" />
+            android:fontFamily="sans-serif-medium" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -270,7 +270,7 @@
                 android:text="0.00 MT"
                 android:textColor="#2ECC71"
                 android:textSize="16sp"
-                android:fontFamily="@font/poppins_medium" />
+                android:fontFamily="sans-serif-medium" />
 
             <ProgressBar
                 android:id="@+id/progressoEntrou"
@@ -307,7 +307,7 @@
                 android:text="0.00 MT"
                 android:textColor="#E74C3C"
                 android:textSize="16sp"
-                android:fontFamily="@font/poppins_medium" />
+                android:fontFamily="sans-serif-medium" />
 
             <ProgressBar
                 android:id="@+id/progressoSaiu"
@@ -388,7 +388,7 @@
                         android:text="0%"
                         android:textColor="#FFFFFF"
                         android:textSize="16sp"
-                        android:fontFamily="@font/poppins_bold" />
+                        android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
 
                 <TextView
@@ -398,7 +398,7 @@
                     android:layout_marginStart="18dp"
                     android:text="0.00 MT"
                     android:textColor="#B0C4DE"
-                    android:textSize="12sp" />
+                    android:textSize="12sp"     android:fontFamily="sans-serif-medium" />
 
                 <!-- Legenda E-Mola -->
                 <LinearLayout
@@ -430,7 +430,7 @@
                         android:text="0%"
                         android:textColor="#FFFFFF"
                         android:textSize="16sp"
-                        android:fontFamily="@font/poppins_bold" />
+                        android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
 
                 <TextView
@@ -440,7 +440,7 @@
                     android:layout_marginStart="18dp"
                     android:text="0.00 MT"
                     android:textColor="#B0C4DE"
-                    android:textSize="12sp" />
+                    android:textSize="12sp"     android:fontFamily="sans-serif-medium" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
