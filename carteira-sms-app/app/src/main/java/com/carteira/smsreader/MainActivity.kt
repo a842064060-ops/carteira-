@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var textoMes: TextView
     private lateinit var campoPesquisa: EditText
     private lateinit var botaoAgentes: View
+    private lateinit var botaoConversa: TextView
     private lateinit var graficoServicos: GraficoServicosView
     private lateinit var textoPctMpesa: TextView
     private lateinit var textoPctEmola: TextView
@@ -96,6 +97,13 @@ class MainActivity : AppCompatActivity() {
         textoMes = findViewById(R.id.textoMes)
         campoPesquisa = findViewById(R.id.campoPesquisa)
         botaoAgentes = findViewById(R.id.botaoAgentes)
+        botaoConversa = findViewById(R.id.botaoConversa)
+        botaoConversa.setOnClickListener {
+            Cache.todasParaConversa = todasTransacoes
+            val intent = Intent(this, ConversaActivity::class.java)
+            intent.putExtra(ConversaActivity.EXTRA_BUSCA, campoPesquisa.text.toString().trim())
+            startActivity(intent)
+        }
         graficoServicos = findViewById(R.id.graficoServicos)
         textoPctMpesa = findViewById(R.id.textoPctMpesa)
         textoPctEmola = findViewById(R.id.textoPctEmola)
@@ -282,6 +290,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun atualizarTela() {
         destacarPeriodo()
+        botaoConversa.visibility =
+            if (campoPesquisa.text.toString().trim().isEmpty()) View.GONE else View.VISIBLE
         navMes.visibility = if (periodoAtual == Periodo.MES) View.VISIBLE else View.GONE
         textoMes.text = nomeDoMes(mesSelecionado)
 
