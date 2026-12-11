@@ -8,5 +8,6 @@ data class Transacao(
     val dataHora: Long,     // timestamp da própria SMS
     val saldoApos: Double?, // saldo informado na mensagem, se houver
     val categoria: String = "Pessoa", // "Deposito", "Levantamento" ou "Pessoa"
-    val taxa: Double = 0.0  // taxa cobrada na operação, se houver
+    val taxa: Double = 0.0,  // taxa cobrada na operação, se houver
+    val numero: String = "" // telefone ou conta da outra pessoa, se houver
 )

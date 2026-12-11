@@ -9,6 +9,14 @@ object LeitorSms {
     // Padrões para capturar valor em "XX.XXMT" ou "XX,XXX.XXMT"
     private val padraoValor = Pattern.compile("([0-9][0-9.,]*)\\s*MT")
 
+    // Acha o número de telefone (258XXXXXXXXX ou 8X XXX XXXX) ou conta no texto da SMS
+    private val padraoNumero = Pattern.compile("\\b(258\\d{9}|8[2-7]\\d{7})\\b")
+
+    private fun numeroDe(corpo: String): String {
+        val m = padraoNumero.matcher(corpo)
+        return if (m.find()) m.group(1) ?: "" else ""
+    }
+
     fun lerTodasTransacoes(context: Context): List<Transacao> {
         val transacoes = mutableListOf<Transacao>()
 
@@ -105,14 +113,14 @@ object LeitorSms {
         if (c.contains("recebeste")) {
             val contraparte = Regex("de\\s+([0-9]+)\\s*-\\s*([A-ZÀ-Ú ]+)", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(2)?.trim() ?: "Desconhecido"
-            return Transacao("Recebido", "M-Pesa", valor, contraparte, data, saldo, "Pessoa", taxa)
+            return Transacao("Recebido", "M-Pesa", valor, contraparte, data, saldo, "Pessoa", taxa, numeroDe(corpo))
         }
 
         // --- Envio/transferência para pessoa ---
         if (c.contains("transferiste") || c.contains("enviaste")) {
             val contraparte = Regex("para\\s+([A-ZÀ-Ú0-9 ]+)", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(1)?.trim() ?: "Desconhecido"
-            return Transacao("Enviado", "M-Pesa", valor, contraparte, data, saldo, "Pessoa", taxa)
+            return Transacao("Enviado", "M-Pesa", valor, contraparte, data, saldo, "Pessoa", taxa, numeroDe(corpo))
         }
 
         return null
@@ -155,7 +163,7 @@ object LeitorSms {
                 .find(corpo)?.groupValues?.getOrNull(2)?.trim() ?: "Desconhecido"
             val saldo = Regex("saldo\\s*e\\s*de\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-            return Transacao("Recebido", "E-Mola", valor, contraparte, data, saldo, "Pessoa", taxa)
+            return Transacao("Recebido", "E-Mola", valor, contraparte, data, saldo, "Pessoa", taxa, numeroDe(corpo))
         }
 
         // --- Envio: "Transferiste X para conta NUMERO, nome: NOME ..." ---
@@ -164,7 +172,7 @@ object LeitorSms {
                 .find(corpo)?.groupValues?.getOrNull(1)?.trim() ?: "Desconhecido"
             val saldo = Regex("conta\\s*e\\s*([0-9.,]+)\\s*MT", RegexOption.IGNORE_CASE)
                 .find(corpo)?.groupValues?.getOrNull(1)?.replace(",", "")?.toDoubleOrNull()
-            return Transacao("Enviado", "E-Mola", valor, contraparte, data, saldo, "Pessoa", taxa)
+            return Transacao("Enviado", "E-Mola", valor, contraparte, data, saldo, "Pessoa", taxa, numeroDe(corpo))
         }
 
         return null

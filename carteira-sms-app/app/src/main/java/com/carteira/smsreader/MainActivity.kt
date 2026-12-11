@@ -304,7 +304,7 @@ class MainActivity : AppCompatActivity() {
         val filtradas = todasTransacoes
             .filter { t ->
                 t.dataHora >= inicio && t.dataHora < fim &&
-                    (busca.isEmpty() || t.contraparte.lowercase(Locale.getDefault()).contains(busca))
+                    (busca.isEmpty() || t.contraparte.lowercase(Locale.getDefault()).contains(busca) || t.numero.contains(busca))
             }
             .sortedByDescending { it.dataHora }
 

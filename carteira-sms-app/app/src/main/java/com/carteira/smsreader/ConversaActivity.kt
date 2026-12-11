@@ -62,7 +62,7 @@ class ConversaActivity : AppCompatActivity() {
         val busca = (intent.getStringExtra(EXTRA_BUSCA) ?: "").trim().lowercase(Locale.getDefault())
 
         doContato = fonte
-            .filter { it.contraparte.lowercase(Locale.getDefault()).contains(busca) }
+            .filter { it.contraparte.lowercase(Locale.getDefault()).contains(busca) || it.numero.contains(busca) }
             .sortedBy { it.dataHora } // chat: mais antigo em cima, mais recente embaixo
 
         titulo.text = doContato.firstOrNull()?.contraparte

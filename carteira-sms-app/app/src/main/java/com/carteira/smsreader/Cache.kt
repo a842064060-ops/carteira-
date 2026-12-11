@@ -29,6 +29,7 @@ object Cache {
                 if (t.saldoApos != null) put("saldoApos", t.saldoApos) else put("saldoApos", JSONObject.NULL)
                 put("categoria", t.categoria)
                 put("taxa", t.taxa)
+                put("numero", t.numero)
             })
         }
         return array.toString()
@@ -47,7 +48,8 @@ object Cache {
                     dataHora = o.getLong("dataHora"),
                     saldoApos = if (o.isNull("saldoApos")) null else o.getDouble("saldoApos"),
                     categoria = if (o.has("categoria")) o.getString("categoria") else "Pessoa",
-                    taxa = if (o.has("taxa")) o.getDouble("taxa") else 0.0
+                    taxa = if (o.has("taxa")) o.getDouble("taxa") else 0.0,
+                    numero = if (o.has("numero")) o.getString("numero") else ""
                 )
             }
         } catch (e: Exception) {
