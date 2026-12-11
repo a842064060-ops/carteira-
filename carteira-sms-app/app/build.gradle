@@ -13,7 +13,7 @@ android {
         targetSdk 34
         // Número sobe a cada build no GitHub, para o Android aceitar a atualização
                 versionCode 1
-        versionName "1.0"
+        versionName "1.1"
     }
 
     // Chave fixa de assinatura: todas as versões saem com a mesma assinatura
