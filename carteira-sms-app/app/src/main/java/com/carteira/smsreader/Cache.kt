@@ -14,6 +14,9 @@ object Cache {
     // Usado só para levar a lista filtrada até a tela de Agentes nesta mesma sessão do app
     var transacoesParaAgentes: List<Transacao> = emptyList()
 
+    // Todas as transações da sessão, para a tela de conversa filtrar por pessoa
+    var todasParaConversa: List<Transacao> = emptyList()
+
     fun paraJson(lista: List<Transacao>): String {
         val array = JSONArray()
         for (t in lista) {
