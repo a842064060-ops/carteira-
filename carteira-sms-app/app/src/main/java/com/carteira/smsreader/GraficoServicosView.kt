@@ -70,7 +70,12 @@ class GraficoServicosView @JvmOverloads constructor(
         }
 
         if (textoCentro.isNotEmpty()) {
+            // Diminui a letra até o texto caber dentro do círculo interno
+            val larguraMax = lado * 0.6f
             paintTexto.textSize = lado * 0.13f
+            while (paintTexto.measureText(textoCentro) > larguraMax && paintTexto.textSize > 8f) {
+                paintTexto.textSize -= 1f
+            }
             val y = altura / 2f - (paintTexto.descent() + paintTexto.ascent()) / 2f
             canvas.drawText(textoCentro, largura / 2f, y, paintTexto)
         }
