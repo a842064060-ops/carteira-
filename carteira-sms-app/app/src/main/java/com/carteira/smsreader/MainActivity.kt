@@ -98,6 +98,10 @@ class MainActivity : AppCompatActivity() {
         campoPesquisa = findViewById(R.id.campoPesquisa)
         botaoAgentes = findViewById(R.id.botaoAgentes)
         botaoConversa = findViewById(R.id.botaoConversa)
+        findViewById<TextView>(R.id.botaoContagem).setOnClickListener {
+            Cache.todasParaConversa = todasTransacoes
+            startActivity(Intent(this, ContagemActivity::class.java))
+        }
         botaoConversa.setOnClickListener {
             Cache.todasParaConversa = todasTransacoes
             val intent = Intent(this, ConversaActivity::class.java)

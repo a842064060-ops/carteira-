@@ -445,6 +445,20 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- Abre a contagem de entradas por valor de hoje -->
+    <TextView
+        android:id="@+id/botaoContagem"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/fundo_cartao"
+        android:gravity="center"
+        android:padding="14dp"
+        android:text="Contagem por valor ›"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:fontFamily="@font/poppins_medium" />
+
     <!-- Abre a tela separada com depósitos/levantamentos em agentes -->
     <LinearLayout
         android:id="@+id/botaoAgentes"
