@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -14,6 +15,7 @@ import java.util.Locale
 
 // Mostra quantas vezes cada valor da tabela de pacotes entrou em um dia.
 // As setas trocam o dia: ‹ volta, › avança (até hoje).
+// O botão "Outros valores" abre a lista das entradas fora da tabela.
 class ContagemActivity : AppCompatActivity() {
 
     // Valores da tabela de pacotes diários da Vodacom
@@ -21,12 +23,15 @@ class ContagemActivity : AppCompatActivity() {
 
     private val diaMs = 24L * 60 * 60 * 1000
     private var diasAtras = 0 // 0 = hoje, 1 = ontem, e assim por diante
+    private var outrosAbertos = false
+    private var totalOutros = 0
 
     private lateinit var textoData: TextView
     private lateinit var botaoAnterior: TextView
     private lateinit var botaoProximo: TextView
     private lateinit var lista: LinearLayout
-    private lateinit var textoOutros: TextView
+    private lateinit var botaoOutros: TextView
+    private lateinit var listaOutros: LinearLayout
     private lateinit var textoTotal: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,7 +42,8 @@ class ContagemActivity : AppCompatActivity() {
         botaoAnterior = findViewById(R.id.botaoDiaAnterior)
         botaoProximo = findViewById(R.id.botaoDiaSeguinte)
         lista = findViewById(R.id.listaContagem)
-        textoOutros = findViewById(R.id.textoOutrosContagem)
+        botaoOutros = findViewById(R.id.botaoOutrosContagem)
+        listaOutros = findViewById(R.id.listaOutrosContagem)
         textoTotal = findViewById(R.id.textoTotalContagem)
 
         findViewById<TextView>(R.id.botaoVoltarContagem).setOnClickListener { finish() }
@@ -51,6 +57,12 @@ class ContagemActivity : AppCompatActivity() {
                 diasAtras--
                 mostrarDia()
             }
+        }
+
+        botaoOutros.setOnClickListener {
+            outrosAbertos = !outrosAbertos
+            listaOutros.visibility = if (outrosAbertos) View.VISIBLE else View.GONE
+            atualizarBotaoOutros()
         }
 
         mostrarDia()
@@ -70,17 +82,39 @@ class ContagemActivity : AppCompatActivity() {
         botaoProximo.isEnabled = diasAtras > 0
         botaoProximo.alpha = if (diasAtras > 0) 1f else 0.3f
 
+        // Linhas da tabela de pacotes
         lista.removeAllViews()
         for (v in valores) {
             val quantidade = entradas.count { Math.abs(it.valor - v) < 0.01 }
             lista.addView(linha("entrou $v MT", quantidade))
         }
 
-        val outros = entradas.count { t -> valores.none { Math.abs(t.valor - it) < 0.01 } }
-        textoOutros.text = "Outros valores: $outros vez(es)"
+        // Valores fora da tabela, agrupados por valor
+        val outros = entradas.filter { t -> valores.none { Math.abs(t.valor - it) < 0.01 } }
+        totalOutros = outros.size
+        val porValor = outros.groupingBy { it.valor }.eachCount().toSortedMap()
+
+        listaOutros.removeAllViews()
+        if (porValor.isEmpty()) {
+            listaOutros.addView(TextView(this).apply {
+                text = "Nenhuma entrada fora da tabela"
+                setTextColor(Color.parseColor("#7F93B0"))
+                setPadding(0, 14, 0, 14)
+            })
+        } else {
+            for ((valor, quantidade) in porValor) {
+                listaOutros.addView(linha(String.format(Locale.US, "entrou %.2f MT", valor), quantidade))
+            }
+        }
+        atualizarBotaoOutros()
 
         val total = entradas.sumOf { it.valor }
         textoTotal.text = String.format(Locale.US, "Total recebido no dia: %.2f MT", total)
+    }
+
+    private fun atualizarBotaoOutros() {
+        val seta = if (outrosAbertos) "▴" else "▾"
+        botaoOutros.text = "Outros valores: $totalOutros vez(es)   $seta"
     }
 
     // Início do dia (00:00) de hoje ou de N dias atrás
