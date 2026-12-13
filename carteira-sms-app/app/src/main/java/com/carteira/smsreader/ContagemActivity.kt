@@ -2,6 +2,8 @@ package com.carteira.smsreader
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.text.TextUtils
+import android.app.AlertDialog
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -85,14 +87,14 @@ class ContagemActivity : AppCompatActivity() {
         // Linhas da tabela de pacotes
         lista.removeAllViews()
         for (v in valores) {
-            val quantidade = entradas.count { Math.abs(it.valor - v) < 0.01 }
-            lista.addView(linha("entrou $v MT", quantidade))
+            val doValor = entradas.filter { Math.abs(it.valor - v) < 0.01 }
+            lista.addView(linha("entrou $v MT", doValor.size, doValor))
         }
 
         // Valores fora da tabela, agrupados por valor
         val outros = entradas.filter { t -> valores.none { Math.abs(t.valor - it) < 0.01 } }
         totalOutros = outros.size
-        val porValor = outros.groupingBy { it.valor }.eachCount().toSortedMap()
+        val porValor = outros.groupBy { it.valor }
 
         listaOutros.removeAllViews()
         if (porValor.isEmpty()) {
@@ -102,8 +104,10 @@ class ContagemActivity : AppCompatActivity() {
                 setPadding(0, 14, 0, 14)
             })
         } else {
-            for ((valor, quantidade) in porValor) {
-                listaOutros.addView(linha(String.format(Locale.US, "entrou %.2f MT", valor), quantidade))
+            for ((valor, doValor) in outros.groupBy { it.valor }.toSortedMap()) {
+                listaOutros.addView(
+                    linha(String.format(Locale.US, "entrou %.2f MT", valor), doValor.size, doValor)
+                )
             }
         }
         atualizarBotaoOutros()
@@ -126,10 +130,15 @@ class ContagemActivity : AppCompatActivity() {
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
-    private fun linha(texto: String, quantidade: Int): LinearLayout {
-        val linha = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+    // Uma linha: "entrou X MT — N vezes" e, embaixo, os nomes de quem enviou
+    private fun linha(texto: String, quantidade: Int, movimentos: List<Transacao> = emptyList()): LinearLayout {
+        val bloco = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(0, 14, 0, 14)
+        }
+
+        val topo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
         }
 
         val esquerda = TextView(this).apply {
@@ -147,8 +156,42 @@ class ContagemActivity : AppCompatActivity() {
             gravity = Gravity.END
         }
 
-        linha.addView(esquerda)
-        linha.addView(direita)
-        return linha
+        topo.addView(esquerda)
+        topo.addView(direita)
+        bloco.addView(topo)
+
+        if (movimentos.isNotEmpty()) {
+            bloco.addView(TextView(this).apply {
+                text = movimentos.map { it.contraparte }.distinct().joinToString(", ")
+                textSize = 12f
+                setTextColor(Color.parseColor("#B0C4DE"))
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, 4, 0, 0)
+            })
+        }
+
+        // Toque na linha abre a janela com todas as entradas desse valor
+        if (movimentos.isNotEmpty()) {
+            bloco.setOnClickListener { abrirDetalhe(texto, movimentos) }
+        }
+
+        return bloco
+    }
+
+    // Janela com todas as entradas de um valor: nome, serviço, data e hora
+    private fun abrirDetalhe(titulo: String, movimentos: List<Transacao>) {
+        val formato = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+        val corpo = movimentos
+            .sortedBy { it.dataHora }
+            .joinToString("\n\n") { t ->
+                "${t.contraparte}\n${t.servico} · ${formato.format(Date(t.dataHora))}"
+            }
+
+        AlertDialog.Builder(this)
+            .setTitle("$titulo (${movimentos.size})")
+            .setMessage(corpo)
+            .setPositiveButton("Fechar", null)
+            .show()
     }
 }
